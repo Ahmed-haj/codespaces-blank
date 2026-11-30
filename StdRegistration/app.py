@@ -1,80 +1,93 @@
 
 import streamlit as st
-import json, os
+import pandas as pd
 
-# OOP
-class Student:
-    def __init__(self, roll, name, attendance, marks):
-        self.roll, self.name = roll, name
-        self.attendance, self.marks = attendance, marks
+st.set_page_config(page_title="Student Management", page_icon="🎓")
 
-    def average(self):
-        return sum(self.marks) / 3
+st.title("🎓 MCA Student Management System")
 
-class MCAStudent(Student):
-    pass
+if "students" not in st.session_state:
+    st.session_state.students = []
 
-# File handling
-FILE = "students.json"
+st.subheader("Add Student")
 
-def load():
-    if os.path.exists(FILE):
-        with open(FILE) as f:
-            return json.load(f)
-    return []
+with st.form("student_form"):
+    roll = st.number_input("Roll Number", min_value=1, step=1)
+    name = st.text_input("Student Name")
 
-def save():
-    with open(FILE, "w") as f:
-        json.dump(data, f, indent=4)
+    s1 = st.number_input("Subject 1 Marks", 0, 100)
+    s2 = st.number_input("Subject 2 Marks", 0, 100)
+    s3 = st.number_input("Subject 3 Marks", 0, 100)
 
-data = load()
-st.title("MCA Student Management")
-
-menu = st.sidebar.selectbox("Menu", ["Add", "View", "Search", "Delete"])
-
-if menu == "Add":
-    with st.form("add"):
-        r = st.number_input("Roll No", 1, step=1)
-        n = st.text_input("Name")
-        a = st.number_input("Attendance %", 0.0, 100.0)
-        m = [st.number_input(f"Subject {i}", 0, 100) for i in range(1, 4)]
-        submit = st.form_submit_button("Add Student")
+    submit = st.form_submit_button("Add Student")
 
     if submit:
-        try:
-            if not n.strip() or any(s["roll"] == r for s in data):
-                raise ValueError("Invalid name or duplicate roll number")
-            if len(data) >= 30:
-                raise ValueError("Maximum 30 students")
-            obj = MCAStudent(r, n, a, m)
-            data.append(vars(obj))
-            save()
-            st.success("Student Added!")
-        except ValueError as e:
-            st.error(str(e))
+        if not name.strip():
+            st.error("Enter student name")
+        elif any(x["Roll No"] == roll for x in st.session_state.students):
+            st.error("Roll number already exists")
+        else:
+            average = (s1 + s2 + s3) / 3
 
-elif menu == "View":
-    for s in data:
-        obj = MCAStudent(**s)
-        s["Average"] = round(obj.average(), 2)
-    st.dataframe(data)
+            st.session_state.students.append({
+                "Roll No": roll,
+                "Name": name,
+                "Subject 1": s1,
+                "Subject 2": s2,
+                "Subject 3": s3,
+                "Average": round(average, 2)
+            })
 
-elif menu == "Search":
-    r = st.number_input("Enter Roll No", 1, step=1)
+            st.success("Student added successfully!")
+
+st.divider()
+
+st.subheader("Student Records")
+
+if st.session_state.students:
+    df = pd.DataFrame(st.session_state.students)
+    st.dataframe(df, use_container_width=True)
+
+    st.subheader("Search Student")
+
+    search = st.number_input(
+        "Enter Roll Number to search",
+        min_value=1,
+        step=1,
+        key="search"
+    )
+
     if st.button("Search"):
-        result = next((s for s in data if s["roll"] == r), None)
-        if result:
+        result = df[df["Roll No"] == search]
+
+        if not result.empty:
             st.write(result)
-            st.write("Average:", round(sum(result["marks"]) / 3, 2))
         else:
             st.warning("Student not found")
 
-elif menu == "Delete":
-    r = st.number_input("Enter Roll No", 1, step=1)
-    if st.button("Delete"):
-        old = len(data)
-        data[:] = [s for s in data if s["roll"] != r]
-        save()
-        st.success("Deleted!" if len(data) < old else "Not found")
+    st.subheader("Delete Student")
 
+    delete_roll = st.number_input(
+        "Enter Roll Number to delete",
+        min_value=1,
+        step=1,
+        key="delete"
+    )
+
+    if st.button("Delete"):
+        old_count = len(st.session_state.students)
+
+        st.session_state.students = [
+            x for x in st.session_state.students
+            if x["Roll No"] != delete_roll
+        ]
+
+        if len(st.session_state.students) < old_count:
+            st.success("Student deleted")
+            st.rerun()
+        else:
+            st.warning("Student not found")
+
+else:
+    st.info("No student records available.")
 
