@@ -1,0 +1,12 @@
+[
+    {
+        "roll": 22,
+        "name": "alice",
+        "attendance": 45.0,
+        "marks": [
+            45,
+            40,
+            60
+        ]
+    }
+]
